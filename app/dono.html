@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Página do dono – Controle de loja</title>
+<style>
+/* Página só do dono do programa: gerar códigos de ativação e ver as lojas. Mesmo visual neutro do programa. */
+:root{color-scheme:light;--bg:#F6F6F4;--sf:#fff;--ink:#22211F;--mu:#5F5B55;--ln:#E4E2DD;--ac:#1D5FD1;--acs:#E6EEFC;--ok:#15803D;--er:#B42318}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--sf);border-bottom:3px solid var(--ac)}
+header b{font-size:17px}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:16px;margin:0 0 14px}
+h2{margin:0 0 10px;font-size:20px}
+label{display:block;font-weight:bold;font-size:14px;margin:0 0 4px}
+input{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid #D6D3CD;border-radius:12px;background:#fff;color:inherit;min-height:46px}
+.btn{font:inherit;font-weight:bold;border:1px solid #D6D3CD;background:#fff;color:var(--ink);border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.btn.dng{color:var(--er);border-color:#F2C4BE}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row>div{flex:1 1 220px}
+.tabs{display:flex;gap:8px;margin:0 0 14px}
+.tabs button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.mu{color:var(--mu)}
+.erro{color:var(--er);font-weight:bold;margin:8px 0 0;min-height:1em}
+.it{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--ln)}
+.it:first-child{border-top:0}
+.cod{font:bold 18px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em}
+.novo{background:var(--acs);border-radius:14px;padding:16px;margin-top:12px}
+.novo .cod{font-size:30px;display:block;margin:4px 0 10px}
+.tg{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:bold}
+.tg.l{background:#DCFCE7;color:#14532D}.tg.u{background:#E4E2DD;color:#3F3B36}.tg.s{background:#FEE4E2;color:#7A271A}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#22211F;color:#fff;padding:12px 18px;border-radius:12px;max-width:92vw;display:none}
+</style>
+</head>
+<body>
+<header><b>Página do dono</b><button class="btn" id="sair" hidden onclick="sair()">Sair</button></header>
+<main id="v"><p class="mu">Carregando…</p></main>
+<div id="toast" role="status"></div>
+<script src="config.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let FB=null,ABA='cod',NOVO=null;
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)};
+const dRef=(...p)=>FB.fs.doc(FB.db,...p);
+const fmtC=c=>c.slice(0,4)+'-'+c.slice(4);
+const dt=v=>{if(!v)return '';const d=v.toDate?v.toDate():new Date(v);return isNaN(d)?'':d.toLocaleDateString('pt-BR')};
+const ALF='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function geraC(){const a=new Uint32Array(8);crypto.getRandomValues(a);return [...a].map(n=>ALF[n%ALF.length]).join('')}
+const msgAuth=c=>({'auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'E-mail ou senha incorretos.','auth/email-already-in-use':'Este e-mail já tem conta: use Entrar.','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos.'}[c]||'Não deu certo ('+(c||'erro')+').');
+async function carrega(){const b='https://www.gstatic.com/firebasejs/10.14.1/';
+ const [ap,au,fs]=await Promise.all(['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(f=>import(b+f)));
+ const app=ap.initializeApp(window.FB_CONFIG);const auth=au.getAuth(app);auth.languageCode='pt';FB={au,fs,auth,db:fs.getFirestore(app)}}
+const DONO=()=>String(window.DONO_EMAIL||'').trim().toLowerCase();
+function telaLogin(msg){$('#sair').hidden=true;$('#v').innerHTML=`<div class="card"><h2>Entrar como dono</h2><p class="mu">Só o e-mail <b>${esc(DONO())}</b> tem acesso a esta página.</p>
+ <div style="display:grid;gap:10px"><div><label for="e">E-mail</label><input id="e" type="email" autocomplete="email" value="${esc(DONO())}"></div><div><label for="s">Senha</label><input id="s" type="password" autocomplete="current-password"></div></div>
+ <p class="erro" id="er">${esc(msg||'')}</p><div class="row"><button class="btn pri" onclick="entrar()">Entrar</button><button class="btn" onclick="criar()">Primeiro acesso: criar a senha</button><button class="btn" onclick="esqueci()">Esqueci a senha</button></div></div>`}
+window.entrar=async()=>{try{await FB.au.signInWithEmailAndPassword(FB.auth,$('#e').value.trim(),$('#s').value)}catch(x){$('#er').textContent=msgAuth(x&&x.code)}};
+window.criar=async()=>{const e=$('#e').value.trim();if(e.toLowerCase()!==DONO())return $('#er').textContent='Use o e-mail do dono: '+DONO();
+ try{await FB.au.createUserWithEmailAndPassword(FB.auth,e,$('#s').value)}catch(x){$('#er').textContent=msgAuth(x&&x.code)}};
+window.esqueci=async()=>{try{await FB.au.sendPasswordResetEmail(FB.auth,$('#e').value.trim());toast('E-mail de nova senha enviado.')}catch(x){$('#er').textContent=msgAuth(x&&x.code)}};
+window.sair=async()=>{await FB.au.signOut(FB.auth);location.reload()};
+function telaVerificar(u){$('#sair').hidden=false;$('#v').innerHTML=`<div class="card"><h2>Confirme o seu e-mail</h2><p>Para proteger a página do dono, confirme o e-mail <b>${esc(u.email)}</b>. Toque em enviar, abra o e-mail (confira o spam), clique no link e depois volte aqui.</p>
+ <div class="row"><button class="btn pri" onclick="verif()">Enviar e-mail de confirmação</button><button class="btn" onclick="jaConf()">Já confirmei</button></div></div>`}
+window.verif=async()=>{try{await FB.au.sendEmailVerification(FB.auth.currentUser);toast('E-mail enviado.')}catch(x){toast('Não deu certo. Tente de novo em alguns minutos.')}};
+window.jaConf=async()=>{await FB.auth.currentUser.reload();await FB.auth.currentUser.getIdToken(true);abre(FB.auth.currentUser)};
+let MSG0='';
+function abre(u){if(!u){const m=MSG0;MSG0='';return telaLogin(m)}if(String(u.email||'').toLowerCase()!==DONO()){MSG0='Este e-mail não é o do dono.';return FB.au.signOut(FB.auth)}
+ if(!u.emailVerified)return telaVerificar(u);$('#sair').hidden=false;painel()}
+async function painel(){$('#v').innerHTML=`<div class="tabs"><button class="btn" aria-pressed="${ABA==='cod'}" onclick="aba('cod')">Códigos</button><button class="btn" aria-pressed="${ABA==='loj'}" onclick="aba('loj')">Lojas</button></div><div id="c"><p class="mu">Carregando…</p></div>`;
+ try{ABA==='cod'?await codigos():await lojas()}catch(x){$('#c').innerHTML=`<div class="card"><p class="erro">Sem permissão para ler os dados (${esc(x&&x.code||'erro')}). Confira se as regras do banco foram publicadas com o seu e-mail.</p></div>`}}
+window.aba=a=>{ABA=a;NOVO=null;painel()};
+async function lista(col){const q=await FB.fs.getDocs(FB.fs.collection(FB.db,col));const r=[];q.forEach(d=>r.push({id:d.id,...d.data()}));return r}
+async function codigos(){const [cs,ls]=await Promise.all([lista('codigos'),lista('lojas')]);const ln={};ls.forEach(l=>ln[l.id]=l.nome);
+ cs.sort((a,b)=>(a.usado-b.usado)||String(b.criadoEm&&b.criadoEm.seconds||b.criadoEm||'').localeCompare(String(a.criadoEm&&a.criadoEm.seconds||a.criadoEm||'')));
+ const link=window.APP_URL||location.href.replace(/dono\.html.*$/,'');
+ const msg=c=>`Olá! Aqui está o seu acesso ao programa da loja.\n\n1. Abra: ${link}\n2. Toque em "Criar conta com o código de ativação"\n3. Use o código: ${fmtC(c)}\n\nDepois é só entrar com o seu e-mail e senha em qualquer aparelho.`;
+ window.MSG=msg;
+ $('#c').innerHTML=`<div class="card"><h2>Gerar código de ativação</h2><p class="mu">Gere um código para cada venda. Ele só funciona uma vez.</p><div class="row"><div><label for="obs">Para quem é (opcional)</label><input id="obs" maxlength="60" placeholder="Ex.: Loja da Ana – pago no Pix"></div><button class="btn pri" onclick="gerar()">Gerar código</button></div>
+ ${NOVO?`<div class="novo"><span class="mu">Novo código:</span><span class="cod">${fmtC(NOVO)}</span><div class="row"><button class="btn pri" onclick="copia('${NOVO}')">Copiar mensagem para a cliente</button><a class="btn" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg(NOVO))}">Enviar no WhatsApp</a></div></div>`:''}</div>
+ <div class="card"><h2>Códigos (${cs.length})</h2>${cs.length?cs.map(c=>`<div class="it"><div><span class="cod">${fmtC(c.id)}</span> ${c.usado?`<span class="tg u">usado</span>`:`<span class="tg l">livre</span>`}<div class="mu">${esc(c.obs||'')}${c.usado?' · loja: '+esc(ln[c.loja]||c.loja||''):''}${dt(c.criadoEm)?' · criado em '+dt(c.criadoEm):''}</div></div>${c.usado?'':`<div class="row"><button class="btn" onclick="copia('${c.id}')">Copiar mensagem</button><button class="btn dng" onclick="apaga('${c.id}')">Apagar</button></div>`}</div>`).join(''):'<p class="mu">Nenhum código ainda.</p>'}</div>`}
+window.gerar=async()=>{const c=geraC();try{await FB.fs.setDoc(dRef('codigos',c),{usado:false,obs:$('#obs').value.trim(),criadoEm:FB.fs.serverTimestamp()});NOVO=c;painel()}catch(x){toast('Não foi possível gerar ('+(x&&x.code||'erro')+').')}};
+window.copia=async c=>{const t=window.MSG(c);try{await navigator.clipboard.writeText(t);toast('Mensagem copiada. Cole no WhatsApp da cliente.')}catch(e){prompt('Copie a mensagem:',t)}};
+window.apaga=async c=>{if(!confirm('Apagar o código '+fmtC(c)+'?'))return;try{await FB.fs.deleteDoc(dRef('codigos',c));painel()}catch(x){toast('Não foi possível apagar.')}};
+async function lojas(){const ls=await lista('lojas');ls.sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
+ $('#c').innerHTML=`<div class="card"><h2>Lojas (${ls.length})</h2>${ls.length?ls.map(l=>`<div class="it"><div><b>${esc(l.nome)}</b> ${l.ativo?'<span class="tg l">ativa</span>':'<span class="tg s">suspensa</span>'}<div class="mu">${esc(l.email||'')}${dt(l.criadoEm)?' · desde '+dt(l.criadoEm):''} · código ${esc(fmtC(l.codigo||''))}</div></div><button class="btn${l.ativo?' dng':''}" onclick="ativa('${l.id}',${!l.ativo})">${l.ativo?'Suspender acesso':'Reativar acesso'}</button></div>`).join(''):'<p class="mu">Nenhuma loja cadastrada ainda.</p>'}</div>`}
+window.ativa=async(id,v)=>{if(!v&&!confirm('Suspender o acesso desta loja? Os dados ficam guardados e você pode reativar depois.'))return;try{await FB.fs.updateDoc(dRef('lojas',id),{ativo:v});painel()}catch(x){toast('Não foi possível alterar ('+(x&&x.code||'erro')+').')}};
+(async()=>{if(!window.FB_CONFIG||!window.FB_CONFIG.apiKey){$('#v').innerHTML='<p class="erro">O programa ainda não foi configurado.</p>';return}
+ try{await carrega()}catch(e){$('#v').innerHTML='<p class="erro">Não consegui carregar. Confira a internet.</p>';return}
+ FB.au.onAuthStateChanged(FB.auth,u=>abre(u))})();
+}
+</script>
+</body>
+</html>

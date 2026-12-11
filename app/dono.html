@@ -72,9 +72,10 @@ window.verif=async()=>{try{await FB.au.sendEmailVerification(FB.auth.currentUser
 window.jaConf=async()=>{await FB.auth.currentUser.reload();await FB.auth.currentUser.getIdToken(true);abre(FB.auth.currentUser)};
 let MSG0='';
 function abre(u){if(!u){const m=MSG0;MSG0='';return telaLogin(m)}if(String(u.email||'').toLowerCase()!==DONO()){MSG0='Este e-mail não é o do dono.';return FB.au.signOut(FB.auth)}
- if(!u.emailVerified)return telaVerificar(u);$('#sair').hidden=false;painel()}
+ if(!u.emailVerified)return telaVerificar(u);$('#sair').hidden=false;u.getIdToken(true).catch(()=>{}).then(()=>painel())}
 async function painel(){$('#v').innerHTML=`<div class="tabs"><button class="btn" aria-pressed="${ABA==='cod'}" onclick="aba('cod')">Códigos</button><button class="btn" aria-pressed="${ABA==='loj'}" onclick="aba('loj')">Lojas</button></div><div id="c"><p class="mu">Carregando…</p></div>`;
- try{ABA==='cod'?await codigos():await lojas()}catch(x){$('#c').innerHTML=`<div class="card"><p class="erro">Sem permissão para ler os dados (${esc(x&&x.code||'erro')}). Confira se as regras do banco foram publicadas com o seu e-mail.</p></div>`}}
+ try{ABA==='cod'?await codigos():await lojas()}catch(x){$('#c').innerHTML=`<div class="card"><p class="erro">Sem permissão para ler os dados (${esc(x&&x.code||'erro')}). Saia e entre de novo; se continuar, confira se as regras do banco foram publicadas com o seu e-mail.</p><div class="row"><button class="btn pri" onclick="deNovo()">Tentar de novo</button></div></div>`}}
+window.deNovo=async()=>{try{await FB.auth.currentUser.reload();await FB.auth.currentUser.getIdToken(true)}catch(e){}abre(FB.auth.currentUser)};
 window.aba=a=>{ABA=a;NOVO=null;painel()};
 async function lista(col){const q=await FB.fs.getDocs(FB.fs.collection(FB.db,col));const r=[];q.forEach(d=>r.push({id:d.id,...d.data()}));return r}
 async function codigos(){const [cs,ls]=await Promise.all([lista('codigos'),lista('lojas')]);const ln={};ls.forEach(l=>ln[l.id]=l.nome);
